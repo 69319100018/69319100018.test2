@@ -1,0 +1,489 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Primitive Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() && request.auth.token.email == '69319100018@intrachai.ac.th';
+    }
+
+    function userDocExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isSignedIn() && userDocExists() && userDoc().role == 'admin' && userDoc().status == 'active'
+      );
+    }
+
+    function isManager() {
+      return isAdmin() || (
+        isSignedIn() && userDocExists() && userDoc().role == 'manager' && userDoc().status == 'active'
+      );
+    }
+
+    function isActiveMember() {
+      return isAdmin() || (
+        isSignedIn() && userDocExists() && userDoc().status == 'active' && userDoc().role in ['admin', 'manager', 'staff']
+      );
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'status', 'department', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'status', 'department', 'inviteId', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.role in ['admin', 'manager', 'staff']
+        && data.status in ['active', 'disabled']
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 60
+        && (!('inviteId' in data) || (data.inviteId is string && isValidId(data.inviteId)))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvite(data, inviteId) {
+      return data.keys().hasAll(['id', 'email', 'displayName', 'role', 'department', 'status', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'email', 'displayName', 'role', 'department', 'status', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == inviteId && isValidId(data.id)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.role in ['admin', 'manager', 'staff']
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 60
+        && data.status in ['pending', 'accepted']
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data, categoryId) {
+      return data.keys().hasAll(['id', 'name', 'code', 'color', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'code', 'description', 'color', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == categoryId && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 20
+        && (!('description' in data) || (data.description is string && data.description.size() <= 200))
+        && data.color is string && data.color.size() >= 1 && data.color.size() <= 20
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupplier(data, supplierId) {
+      return data.keys().hasAll(['id', 'name', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'contactName', 'phone', 'email', 'address', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == supplierId && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && (!('contactName' in data) || (data.contactName is string && data.contactName.size() <= 80))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 100))
+        && (!('address' in data) || (data.address is string && data.address.size() <= 200))
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data, productId) {
+      return data.keys().hasAll([
+          'id', 'sku', 'name', 'categoryId', 'categoryName', 'unit',
+          'unitPrice', 'stockQty', 'minStock', 'location', 'barcode',
+          'qrCode', 'status', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'sku', 'name', 'imageUrl', 'categoryId', 'categoryName',
+          'supplierId', 'supplierName', 'unit', 'unitPrice', 'stockQty',
+          'minStock', 'location', 'barcode', 'qrCode', 'status',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == productId && isValidId(data.id)
+        && data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 40
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500))
+        && data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 64
+        && data.categoryName is string && data.categoryName.size() >= 1 && data.categoryName.size() <= 60
+        && (!('supplierId' in data) || (data.supplierId is string && data.supplierId.size() <= 64))
+        && (!('supplierName' in data) || (data.supplierName is string && data.supplierName.size() <= 100))
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30
+        && data.unitPrice is number && data.unitPrice >= 0
+        && data.stockQty is int && data.stockQty >= 0
+        && data.minStock is int && data.minStock >= 0
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 60
+        && data.barcode is string && data.barcode.size() >= 1 && data.barcode.size() <= 64
+        && data.qrCode is string && data.qrCode.size() >= 1 && data.qrCode.size() <= 128
+        && data.status in ['normal', 'low', 'out']
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStockIn(data) {
+      return data.keys().hasAll([
+          'docNumber', 'productId', 'productSku', 'productName',
+          'quantity', 'previousQty', 'newQty', 'receivedDate',
+          'receiverName', 'performedByUid', 'performedByName', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'docNumber', 'productId', 'productSku', 'productName',
+          'quantity', 'previousQty', 'newQty', 'receivedDate',
+          'receiverName', 'supplierName', 'note', 'performedByUid',
+          'performedByName', 'createdAt'
+        ])
+        && data.docNumber is string && data.docNumber.size() >= 1 && data.docNumber.size() <= 50
+        && data.productId is string && isValidId(data.productId)
+        && data.productSku is string && data.productSku.size() >= 1 && data.productSku.size() <= 40
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120
+        && data.quantity is int && data.quantity > 0
+        && data.previousQty is int && data.previousQty >= 0
+        && data.newQty is int && data.newQty == data.previousQty + data.quantity
+        && data.receivedDate is string && data.receivedDate.size() >= 1 && data.receivedDate.size() <= 30
+        && data.receiverName is string && data.receiverName.size() >= 1 && data.receiverName.size() <= 80
+        && (!('supplierName' in data) || (data.supplierName is string && data.supplierName.size() <= 100))
+        && (!('note' in data) || (data.note is string && data.note.size() <= 300))
+        && data.performedByUid == request.auth.uid
+        && data.performedByName is string && data.performedByName.size() >= 1 && data.performedByName.size() <= 80
+        && data.createdAt == request.time;
+    }
+
+    function isValidStockOut(data) {
+      return data.keys().hasAll([
+          'docNumber', 'productId', 'productSku', 'productName',
+          'quantity', 'previousQty', 'newQty', 'issuedDate',
+          'requesterName', 'reason', 'status', 'performedByUid',
+          'performedByName', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'docNumber', 'productId', 'productSku', 'productName',
+          'quantity', 'previousQty', 'newQty', 'issuedDate',
+          'requesterName', 'reason', 'status', 'approvedByUid',
+          'note', 'performedByUid', 'performedByName', 'createdAt'
+        ])
+        && data.docNumber is string && data.docNumber.size() >= 1 && data.docNumber.size() <= 50
+        && data.productId is string && isValidId(data.productId)
+        && data.productSku is string && data.productSku.size() >= 1 && data.productSku.size() <= 40
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120
+        && data.quantity is int && data.quantity > 0
+        && data.previousQty is int && data.previousQty >= 0
+        && data.newQty is int && data.newQty >= 0
+        && data.issuedDate is string && data.issuedDate.size() >= 1 && data.issuedDate.size() <= 30
+        && data.requesterName is string && data.requesterName.size() >= 1 && data.requesterName.size() <= 80
+        && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 150
+        && data.status in ['approved', 'pending', 'rejected']
+        && (!('approvedByUid' in data) || (data.approvedByUid is string && data.approvedByUid.size() <= 128))
+        && (!('note' in data) || (data.note is string && data.note.size() <= 300))
+        && data.performedByUid is string && data.performedByUid.size() >= 1 && data.performedByUid.size() <= 128
+        && data.performedByName is string && data.performedByName.size() >= 1 && data.performedByName.size() <= 80
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStockHistory(data) {
+      return data.keys().hasAll([
+          'type', 'refDocId', 'docNumber', 'productId', 'productSku',
+          'productName', 'quantity', 'balanceBefore', 'balanceAfter',
+          'performedByUid', 'performedByName', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'type', 'refDocId', 'docNumber', 'productId', 'productSku',
+          'productName', 'quantity', 'balanceBefore', 'balanceAfter',
+          'reasonOrNote', 'performedByUid', 'performedByName', 'createdAt'
+        ])
+        && data.type in ['in', 'out', 'adjust']
+        && data.refDocId is string && data.refDocId.size() >= 1 && data.refDocId.size() <= 64
+        && data.docNumber is string && data.docNumber.size() >= 1 && data.docNumber.size() <= 50
+        && data.productId is string && isValidId(data.productId)
+        && data.productSku is string && data.productSku.size() >= 1 && data.productSku.size() <= 40
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120
+        && data.quantity is int && data.quantity > 0
+        && data.balanceBefore is int && data.balanceBefore >= 0
+        && data.balanceAfter is int && data.balanceAfter >= 0
+        && (!('reasonOrNote' in data) || (data.reasonOrNote is string && data.reasonOrNote.size() <= 300))
+        && data.performedByUid == request.auth.uid
+        && data.performedByName is string && data.performedByName.size() >= 1 && data.performedByName.size() <= 80
+        && data.createdAt == request.time;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+          'type', 'severity', 'productId', 'productSku', 'productName',
+          'currentQty', 'minStock', 'message', 'isRead',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'type', 'severity', 'productId', 'productSku', 'productName',
+          'currentQty', 'minStock', 'message', 'isRead',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.type in ['low_stock', 'out_of_stock', 'system']
+        && data.severity in ['warning', 'critical', 'info']
+        && data.productId is string && isValidId(data.productId)
+        && data.productSku is string && data.productSku.size() >= 1 && data.productSku.size() <= 40
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120
+        && data.currentQty is int && data.currentQty >= 0
+        && data.minStock is int && data.minStock >= 0
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 250
+        && data.isRead is bool
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin() || isManager());
+      allow list: if isAdmin() || isManager();
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            request.auth.uid == userId
+            && incoming().email == request.auth.token.email
+            && incoming().status == 'active'
+            && (
+              (isBootstrappedAdmin() && incoming().role in ['admin', 'manager', 'staff'])
+              || ('inviteId' in incoming()
+                  && exists(/databases/$(database)/documents/invites/$(incoming().inviteId))
+                  && get(/databases/$(database)/documents/invites/$(incoming().inviteId)).data.email == request.auth.token.email
+                  && get(/databases/$(database)/documents/invites/$(incoming().inviteId)).data.status == 'pending'
+                  && get(/databases/$(database)/documents/invites/$(incoming().inviteId)).data.role == incoming().role)
+              || (!('inviteId' in incoming()) && incoming().role == 'staff')
+            )
+          )
+        );
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            request.auth.uid == userId
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'updatedAt'])
+            && incoming().role == existing().role
+            && incoming().status == existing().status
+            && incoming().email == existing().email
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId) && request.auth.uid != userId;
+    }
+
+    match /invites/{inviteId} {
+      allow get: if isSignedIn() && isValidId(inviteId) && (isAdmin() || resource.data.email == request.auth.token.email);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.email == request.auth.token.email);
+      allow create: if isAdmin()
+        && isValidId(inviteId)
+        && isValidInvite(incoming(), inviteId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(inviteId)
+        && isValidInvite(incoming(), inviteId)
+        && incoming().id == existing().id
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().email == request.auth.token.email
+            && existing().status == 'pending'
+            && incoming().status == 'accepted'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(inviteId);
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isActiveMember() && isValidId(categoryId);
+      allow list: if isActiveMember();
+      allow create: if isManager()
+        && isValidId(categoryId)
+        && isValidCategory(incoming(), categoryId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isManager()
+        && isValidId(categoryId)
+        && isValidCategory(incoming(), categoryId)
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'code', 'description', 'color', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    match /suppliers/{supplierId} {
+      allow get: if isActiveMember() && isValidId(supplierId);
+      allow list: if isActiveMember();
+      allow create: if isManager()
+        && isValidId(supplierId)
+        && isValidSupplier(incoming(), supplierId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isManager()
+        && isValidId(supplierId)
+        && isValidSupplier(incoming(), supplierId)
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'contactName', 'phone', 'email', 'address', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(supplierId);
+    }
+
+    match /products/{productId} {
+      allow get: if isActiveMember() && isValidId(productId);
+      allow list: if isActiveMember();
+      allow create: if isManager()
+        && isValidId(productId)
+        && isValidProduct(incoming(), productId)
+        && existsAfter(/databases/$(database)/documents/categories/$(incoming().categoryId))
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isActiveMember()
+        && isValidId(productId)
+        && isValidProduct(incoming(), productId)
+        && incoming().id == existing().id
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isManager() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'sku', 'name', 'imageUrl', 'categoryId', 'categoryName',
+            'supplierId', 'supplierName', 'unit', 'unitPrice',
+            'stockQty', 'minStock', 'location', 'barcode', 'qrCode',
+            'status', 'updatedAt'
+          ]))
+          || incoming().diff(existing()).affectedKeys().hasOnly(['stockQty', 'status', 'updatedAt'])
+        );
+
+      allow delete: if isManager() && isValidId(productId);
+    }
+
+    match /stock_in/{docId} {
+      allow get: if isActiveMember() && isValidId(docId);
+      allow list: if isActiveMember();
+      allow create: if isActiveMember()
+        && isValidId(docId)
+        && isValidStockIn(incoming())
+        && existsAfter(/databases/$(database)/documents/products/$(incoming().productId))
+        && getAfter(/databases/$(database)/documents/products/$(incoming().productId)).data.stockQty == incoming().newQty;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+
+    match /stock_out/{docId} {
+      allow get: if isActiveMember() && isValidId(docId);
+      allow list: if isActiveMember();
+      allow create: if isActiveMember()
+        && isValidId(docId)
+        && isValidStockOut(incoming())
+        && incoming().performedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/products/$(incoming().productId))
+        && (
+          (incoming().status == 'approved'
+            && incoming().newQty == incoming().previousQty - incoming().quantity
+            && getAfter(/databases/$(database)/documents/products/$(incoming().productId)).data.stockQty == incoming().newQty)
+          || (incoming().status == 'pending' && incoming().newQty == incoming().previousQty)
+        );
+      allow update: if isManager()
+        && isValidId(docId)
+        && isValidStockOut(incoming())
+        && existing().status == 'pending'
+        && incoming().status in ['approved', 'rejected']
+        && incoming().docNumber == existing().docNumber
+        && incoming().productId == existing().productId
+        && incoming().performedByUid == existing().performedByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approvedByUid', 'newQty', 'note'])
+        && (
+          (incoming().status == 'approved'
+            && incoming().newQty == incoming().previousQty - incoming().quantity
+            && getAfter(/databases/$(database)/documents/products/$(incoming().productId)).data.stockQty == incoming().newQty)
+          || incoming().status == 'rejected'
+        );
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+
+    match /stock_history/{historyId} {
+      allow get: if isActiveMember() && isValidId(historyId);
+      allow list: if isActiveMember();
+      allow create: if isActiveMember()
+        && isValidId(historyId)
+        && isValidStockHistory(incoming())
+        && existsAfter(/databases/$(database)/documents/products/$(incoming().productId));
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(historyId);
+    }
+
+    match /notifications/{notifId} {
+      allow get: if isActiveMember() && isValidId(notifId);
+      allow list: if isActiveMember();
+      allow create: if isActiveMember()
+        && isValidId(notifId)
+        && isValidNotification(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isActiveMember()
+        && isValidId(notifId)
+        && isValidNotification(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'currentQty', 'minStock', 'type', 'severity', 'message', 'updatedAt']);
+      allow delete: if isManager() && isValidId(notifId);
+    }
+
+    match /system_meta/{metaId} {
+      allow get: if isActiveMember() && isValidId(metaId);
+      allow list: if false;
+      allow create: if isAdmin()
+        && isValidId(metaId)
+        && incoming().keys().hasAll(['seeded', 'seededBy', 'seededAt'])
+        && incoming().keys().hasOnly(['seeded', 'seededBy', 'seededAt'])
+        && incoming().seeded is bool
+        && incoming().seededBy == request.auth.uid
+        && incoming().seededAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

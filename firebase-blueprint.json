@@ -1,0 +1,258 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Retail warehouse staff, manager, or administrator account with RBAC role.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 120 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["admin", "manager", "staff"] },
+        "status": { "type": "string", "enum": ["active", "disabled"] },
+        "department": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "inviteId": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "status", "department", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Product category classification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "code": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "description": { "type": "string", "maxLength": 200 },
+        "color": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "code", "color", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Product vendor or wholesale supplier.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "contactName": { "type": "string", "maxLength": 80 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 100 },
+        "address": { "type": "string", "maxLength": 200 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Inventory SKU item with stock levels, storage location, barcode, and QR code.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sku": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "categoryName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "supplierId": { "type": "string", "maxLength": 64 },
+        "supplierName": { "type": "string", "maxLength": 100 },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "unitPrice": { "type": "number" },
+        "stockQty": { "type": "integer" },
+        "minStock": { "type": "integer" },
+        "location": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "barcode": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "qrCode": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["normal", "low", "out"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "sku", "name", "categoryId", "categoryName", "unit",
+        "unitPrice", "stockQty", "minStock", "location", "barcode",
+        "qrCode", "status", "createdBy", "createdAt", "updatedAt"
+      ]
+    },
+    "StockIn": {
+      "title": "StockIn",
+      "description": "Goods receipt record increasing product inventory atomically.",
+      "type": "object",
+      "properties": {
+        "docNumber": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "productSku": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "quantity": { "type": "integer" },
+        "previousQty": { "type": "integer" },
+        "newQty": { "type": "integer" },
+        "receivedDate": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "receiverName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "supplierName": { "type": "string", "maxLength": 100 },
+        "note": { "type": "string", "maxLength": 300 },
+        "performedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "performedByName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "docNumber", "productId", "productSku", "productName",
+        "quantity", "previousQty", "newQty", "receivedDate",
+        "receiverName", "performedByUid", "performedByName", "createdAt"
+      ]
+    },
+    "StockOut": {
+      "title": "StockOut",
+      "description": "Goods issue / withdrawal record decreasing product inventory without negative balance.",
+      "type": "object",
+      "properties": {
+        "docNumber": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "productSku": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "quantity": { "type": "integer" },
+        "previousQty": { "type": "integer" },
+        "newQty": { "type": "integer" },
+        "issuedDate": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "requesterName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "status": { "type": "string", "enum": ["approved", "pending", "rejected"] },
+        "note": { "type": "string", "maxLength": 300 },
+        "performedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "performedByName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "docNumber", "productId", "productSku", "productName",
+        "quantity", "previousQty", "newQty", "issuedDate",
+        "requesterName", "reason", "status", "performedByUid",
+        "performedByName", "createdAt"
+      ]
+    },
+    "StockHistory": {
+      "title": "StockHistory",
+      "description": "Immutable stock movement audit trail.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["in", "out", "adjust"] },
+        "refDocId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "docNumber": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "productSku": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "quantity": { "type": "integer" },
+        "balanceBefore": { "type": "integer" },
+        "balanceAfter": { "type": "integer" },
+        "reasonOrNote": { "type": "string", "maxLength": 300 },
+        "performedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "performedByName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "type", "refDocId", "docNumber", "productId", "productSku",
+        "productName", "quantity", "balanceBefore", "balanceAfter",
+        "performedByUid", "performedByName", "createdAt"
+      ]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Automated low-stock or out-of-stock alert record.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["low_stock", "out_of_stock", "system"] },
+        "severity": { "type": "string", "enum": ["warning", "critical", "info"] },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "productSku": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "currentQty": { "type": "integer" },
+        "minStock": { "type": "integer" },
+        "message": { "type": "string", "minLength": 1, "maxLength": 250 },
+        "isRead": { "type": "boolean" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "type", "severity", "productId", "productSku", "productName",
+        "currentQty", "minStock", "message", "isRead",
+        "createdByUid", "createdAt", "updatedAt"
+      ]
+    },
+    "SystemMeta": {
+      "title": "SystemMeta",
+      "description": "Initialization sentinel preventing duplicate demo seeding.",
+      "type": "object",
+      "properties": {
+        "seeded": { "type": "boolean" },
+        "seededBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "seededAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seeded", "seededBy", "seededAt"]
+    },
+    "Invite": {
+      "title": "Invite",
+      "description": "Admin-issued team invitation pre-assigning warehouse role by email.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 120 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["admin", "manager", "staff"] },
+        "department": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "status": { "type": "string", "enum": ["pending", "accepted"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "email", "displayName", "role", "department", "status", "createdBy", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Warehouse user accounts and RBAC roles."
+    },
+    "/invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/Invite" },
+      "description": "Admin-issued team role invitations."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Retail product categories."
+    },
+    "/suppliers/{supplierId}": {
+      "schema": { "$ref": "#/entities/Supplier" },
+      "description": "Retail product suppliers."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Retail inventory SKUs with live stock quantity and barcode/QR."
+    },
+    "/stock_in/{docId}": {
+      "schema": { "$ref": "#/entities/StockIn" },
+      "description": "Goods receipt documents."
+    },
+    "/stock_out/{docId}": {
+      "schema": { "$ref": "#/entities/StockOut" },
+      "description": "Goods withdrawal documents."
+    },
+    "/stock_history/{historyId}": {
+      "schema": { "$ref": "#/entities/StockHistory" },
+      "description": "Immutable stock movement audit log."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Low-stock and out-of-stock notifications."
+    },
+    "/system_meta/{metaId}": {
+      "schema": { "$ref": "#/entities/SystemMeta" },
+      "description": "System initialization sentinel."
+    }
+  }
+}

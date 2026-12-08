@@ -1,0 +1,6 @@
+{
+  "name": "69319100018.Test",
+  "description": "ระบบจัดการสต็อกและคลังสินค้า (Inventory Management System) สำหรับร้านค้าปลีก แบบ Real-time",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
